@@ -105,8 +105,24 @@ Core-specific defaults differ mainly in paths and port handling:
 
 [Unimus 2.10.0 enables its built-in MCP server by default upstream](https://blog.unimus.net/unimus-mcp-and-ai-agents/).
 This module instead defaults `services.unimus.server.mcp.enable` to `false` and passes
-`-Dnetcore.mcp.server.enabled=false` to Java. Existing deployments that rely on MCP
-must opt in when updating to this module version:
+`-Dnetcore.mcp.server.enabled=false` to Java when running with MCP disabled.
+
+**Unimus server 2.10.0 cannot start with MCP disabled.** The upstream JAR still
+loads its MCP web configuration when the published JVM flag disables the bean
+that configuration requires. With a server package reporting version `2.10.0`,
+NixOS rejects the enabled service at evaluation time unless you opt in to MCP.
+The module never enables it automatically.
+
+If you must keep MCP off, stay on a known-good server release such as `2.9.1`
+(which predates MCP), or move to an upstream release confirmed to fix startup
+with MCP off. `2.9.1` does not include the [security fixes in 2.10.0](https://blog.unimus.net/release-overview-unimus-2-10-0/).
+The pinned `pkgs.unimus` in this flake is `2.10.0`; for `2.9.1`,
+use a previously pinned package or wrap the official `2.9.1` JAR as shown in
+[`tests/jars-vm.nix`](tests/jars-vm.nix). If you have already upgraded an existing
+installation, do not start an older server against an upgraded database; follow
+upstream rollback guidance and restore a matching pre-upgrade backup if needed.
+
+If enabling MCP is acceptable, opt in explicitly:
 
 ```nix
 {
@@ -188,11 +204,15 @@ The offline license must be issued for Offline Mode by Unimus. If replacing an e
 
 ### Server
 
+This example uses the packaged `2.10.0` server and explicitly enables MCP.
+For an MCP-off deployment, choose a compatible server package as described above.
+
 ```nix
 {
   services.unimus.server = {
     enable = true;
     package = pkgs.unimus;
+    mcp.enable = true;
 
     port = 8085;
     openFirewall = true;
@@ -232,11 +252,15 @@ The offline license must be issued for Offline Mode by Unimus. If replacing an e
 
 ### Server With Nginx
 
+With the packaged `2.10.0` server, enabling MCP also exposes its endpoint through
+the default catch-all reverse proxy. Use this example only if that is acceptable.
+
 ```nix
 {
   services.unimus.server = {
     enable = true;
     package = pkgs.unimus;
+    mcp.enable = true;
 
     listenAddress = "127.0.0.1";
     port = 8085;
@@ -277,5 +301,10 @@ Available test coverage:
   Covers the NixOS module with fake server/core services and nginx, including `propertiesFromFiles`.
   Uses the packaged launcher with fake Java to verify JVM and application argument order, explicit
   MCP default-off and opt-in flags, and the absence of an MCP flag on Core.
+  At evaluation time it also checks the `2.10.0` startup diagnostic with default or explicit MCP
+  off and verifies that opt-in, other server versions, Core, and disabled services are unaffected.
 - [tests/jars-vm.nix](/home/basn/git/unimus/tests/jars-vm.nix)
-  Boots a VM and verifies the real upstream `2.10.0` JAR packages start and print their version banners.
+  Boots the real upstream server JARs through the module with `2.10.0` and MCP explicitly on,
+  and `2.9.1` with the default off. Checks that both serve the web UI and keep running without
+  systemd restarts, that the enabled MCP endpoint rejects unauthenticated requests, and that the
+  standalone Core JAR still prints its version banner.

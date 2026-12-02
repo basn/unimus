@@ -467,6 +467,16 @@ in
           assertion = serviceCfg.package != null;
           message = "services.unimus.${name}.package must be set when the service is enabled.";
         }) enabledServices
+        ++ optional (cfg.server.enable && cfg.server.package != null) {
+          # 2.10.0 still loads McpWebMvcConfiguration with MCP disabled, but
+          # does not register its required ModelContextProtocolServerProperties bean.
+          assertion = cfg.server.mcp.enable || lib.getVersion cfg.server.package != "2.10.0";
+          message = ''
+            Unimus server 2.10.0 cannot start with services.unimus.server.mcp.enable = false (the default).
+            Use a server package that supports running without MCP (such as 2.9.1), or explicitly set
+            services.unimus.server.mcp.enable = true if enabling MCP is acceptable.
+          '';
+        }
         ++ optional (cfg.server.enable && cfg.server.reverseProxy.enable) {
           assertion = cfg.server.reverseProxy.hostName != "";
           message = "services.unimus.server.reverseProxy.hostName must be set when nginx reverse proxying is enabled.";

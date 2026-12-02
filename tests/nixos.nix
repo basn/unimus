@@ -62,7 +62,99 @@ let
     javaOpts = [ "-Dunimus.test=runtime" ];
     args = [ "application argument" ];
   };
+
+  evaluate =
+    module:
+    (import "${pkgs.path}/nixos/lib/eval-config.nix" {
+      inherit pkgs;
+      system = null;
+      modules = [
+        unimusModule
+        { system.stateVersion = "26.11"; }
+        module
+      ];
+    }).config;
+  assertUnimusConfig =
+    {
+      server,
+      core ? { },
+      mcpEnabled ? false,
+      expectedFailures ? [ ],
+    }:
+    let
+      config = evaluate {
+        services.unimus = { inherit server core; };
+      };
+      unimusFailures = map (a: a.message) (
+        pkgs.lib.filter (
+          a:
+          !a.assertion
+          && (
+            pkgs.lib.hasPrefix "Unimus server " a.message || pkgs.lib.hasPrefix "services.unimus." a.message
+          )
+        ) config.assertions
+      );
+    in
+    config.services.unimus.server.mcp.enable == mcpEnabled
+    && builtins.length unimusFailures == builtins.length expectedFailures
+    && pkgs.lib.all (
+      expected: pkgs.lib.any (pkgs.lib.hasInfix expected) unimusFailures
+    ) expectedFailures;
+  affectedServer = {
+    enable = true;
+    package = pkgs.callPackage ../pkgs/unimus.nix { };
+  };
+  mcpFailure = "Unimus server 2.10.0 cannot start with services.unimus.server.mcp.enable = false";
 in
+assert pkgs.lib.assertMsg (pkgs.lib.all assertUnimusConfig [
+  {
+    server = affectedServer;
+    expectedFailures = [ mcpFailure ];
+  }
+  {
+    server = affectedServer // {
+      mcp.enable = false;
+    };
+    expectedFailures = [ mcpFailure ];
+  }
+  {
+    server = affectedServer // {
+      mcp.enable = true;
+    };
+    mcpEnabled = true;
+  }
+  {
+    server = affectedServer // {
+      enable = false;
+    };
+  }
+  {
+    server.enable = true;
+    expectedFailures = [ "services.unimus.server.package must be set" ];
+  }
+  {
+    server = { };
+    core = {
+      enable = true;
+      package = pkgs.callPackage ../pkgs/unimus-core.nix { };
+    };
+  }
+  {
+    server = serverConfig // {
+      package = pkgs.writeShellScriptBin "unimus" "exit 0";
+    };
+  }
+  {
+    server = serverConfig // {
+      package = fakeUnimusPackage.override { version = "2.9.1"; };
+    };
+  }
+  {
+    server = serverConfig // {
+      package = fakeUnimusPackage.override { version = "2.10.1"; };
+    };
+  }
+]) "Unexpected Unimus module assertion or MCP default.";
 (pkgs.testers.runNixOSTest {
   name = "unimus-services";
 
