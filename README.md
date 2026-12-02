@@ -56,7 +56,7 @@ So if you apply the overlay you can use `pkgs.unimus` and `pkgs.unimus-core` dir
 The helper in [pkgs/mk-unimus-package.nix](/home/basn/git/unimus/pkgs/mk-unimus-package.nix) wraps a JAR and creates a launcher equivalent to:
 
 ```sh
-java $JAVA_OPTS -jar <packaged-jar>
+java $JAVA_OPTS -jar <packaged-jar> "$@"
 ```
 
 Example:
@@ -91,6 +91,7 @@ Server-only options:
 - `openFirewall`
 - `listenAddressProperty`
 - `portProperty`
+- `mcp.enable`
 - `reverseProxy.*`
 
 Core-specific defaults differ mainly in paths and port handling:
@@ -99,6 +100,28 @@ Core-specific defaults differ mainly in paths and port handling:
 - state dir: `/var/lib/unimus-core`
 - log dir: `/var/log/unimus-core`
 - config dir: `/etc/unimus-core`
+
+## Model Context Protocol (MCP)
+
+[Unimus 2.10.0 enables its built-in MCP server by default upstream](https://blog.unimus.net/unimus-mcp-and-ai-agents/).
+This module instead defaults `services.unimus.server.mcp.enable` to `false` and passes
+`-Dnetcore.mcp.server.enabled=false` to Java. Existing deployments that rely on MCP
+must opt in when updating to this module version:
+
+```nix
+{
+  services.unimus.server.mcp.enable = true;
+}
+```
+
+Use this option instead of setting `netcore.mcp.server.enabled` manually in JVM
+options. Custom server launchers must forward `JAVA_OPTS` to Java before `-jar`.
+This setting only affects the Unimus server; it does not change Core, firewall
+rules, or reverse proxy configuration.
+
+Create MCP access tokens in the Unimus UI, outside Nix. Grant each token only
+the permissions it needs, and keep tokens out of Nix configuration and the Nix
+store. Read-only MCP access can still expose sensitive network data.
 
 ## Secrets From Files
 
@@ -246,9 +269,13 @@ The offline license must be issued for Offline Mode by Unimus. If replacing an e
 
 ## Tests
 
+Run the flake checks with `nix flake check --keep-going -L`.
+
 Available test coverage:
 
 - [tests/nixos.nix](/home/basn/git/unimus/tests/nixos.nix)
   Covers the NixOS module with fake server/core services and nginx, including `propertiesFromFiles`.
+  Uses the packaged launcher with fake Java to verify JVM and application argument order, explicit
+  MCP default-off and opt-in flags, and the absence of an MCP flag on Core.
 - [tests/jars-vm.nix](/home/basn/git/unimus/tests/jars-vm.nix)
   Boots a VM and verifies the real upstream `2.10.0` JAR packages start and print their version banners.

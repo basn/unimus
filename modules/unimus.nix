@@ -305,7 +305,15 @@ let
         ++ optional (
           serviceCfg.certificateKeyFile != null
         ) "-Dunimus.certificate.key-file=${toString serviceCfg.certificateKeyFile}";
-      javaOpts = concatStringsSep " " (serviceCfg.javaOpts ++ javaPropertyArgs);
+      baseJavaOpts =
+        serviceCfg.environment.JAVA_OPTS
+          or (concatStringsSep " " (serviceCfg.javaOpts ++ javaPropertyArgs));
+      javaOpts = concatStringsSep " " (
+        optional (baseJavaOpts != "") baseJavaOpts
+        ++ optional (
+          name == "server"
+        ) "-Dnetcore.mcp.server.enabled=${lib.boolToString serviceCfg.mcp.enable}"
+      );
     in
     {
       description = "Unimus ${name}";
@@ -326,12 +334,14 @@ let
       };
 
       environment = {
-        JAVA_OPTS = javaOpts;
         UNIMUS_STATE_DIR = serviceCfg.stateDir;
         UNIMUS_LOG_DIR = serviceCfg.logDir;
         UNIMUS_CONFIG_DIR = serviceCfg.configDir;
       }
-      // serviceCfg.environment;
+      // serviceCfg.environment
+      // {
+        JAVA_OPTS = javaOpts;
+      };
 
       preStart = ''
         install -d -m0750 -o ${serviceCfg.user} -g ${serviceCfg.group} ${serviceCfg.stateDir}
@@ -415,6 +425,8 @@ in
               portProperty = "server.port";
             }
             // {
+              mcp.enable = mkEnableOption "the built-in Unimus Model Context Protocol (MCP) server";
+
               reverseProxy = mkOption {
                 type = proxyModule;
                 default = { };

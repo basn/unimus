@@ -1,10 +1,11 @@
-{ lib
-, stdenvNoCC
-, jre_headless
-, pname
-, jar
-, version ? "unstable"
-, jarName ? "${pname}.jar"
+{
+  lib,
+  stdenvNoCC,
+  jre_headless,
+  pname,
+  jar,
+  version ? "unstable",
+  jarName ? "${pname}.jar",
 }:
 
 stdenvNoCC.mkDerivation {
@@ -21,7 +22,7 @@ stdenvNoCC.mkDerivation {
     cat > $out/bin/${pname} <<EOF
     #!${stdenvNoCC.shell}
     set -eu
-    exec ${jre_headless}/bin/java ''${JAVA_OPTS-} -jar $out/share/${pname}/${jarName} "\$@"
+    exec ${jre_headless}/bin/java \''${JAVA_OPTS-} -jar $out/share/${pname}/${jarName} "\$@"
     EOF
     chmod +x $out/bin/${pname}
 
