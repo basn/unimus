@@ -10,15 +10,19 @@ This flake provides:
 
 ## Upstream JARs
 
-- Unimus `2.9.1`: `https://download.unimus.net/unimus/2.9.1/Unimus.jar`
-- Unimus Core `2.9.1`: `https://download.unimus.net/unimus-core/2.9.1/Unimus-Core.jar`
+- Unimus `2.10.0`: `https://download.unimus.net/unimus/2.10.0/Unimus.jar`
+- Unimus Core `2.10.0`: `https://download.unimus.net/unimus-core/2.10.0/Unimus-Core.jar`
 
 Pinned hashes:
 
-- `Unimus.jar`: `sha256-j8o5Sw/GDpnd3HVOjSZ5Fwc6S8pLasSNBdvMAYVjhZE=`
-- `Unimus-Core.jar`: `sha256-QJlj0MaOaDiorNdw8rri7CgNpz6magXPAR9FbZFIn+4=`
+- `Unimus.jar`: `sha256-AqnOt3+TKVZlvMWX5Kk8uAi+U83WUzGEx6BRdg0vxsI=`
+- `Unimus-Core.jar`: `sha256-CVUIjoD1SkWHGFfcFBKAYzMq8GtD7KNO3Sri19WPB3s=`
 
 ## Flake Usage
+
+This flake pins `nixpkgs` to `nixos-26.11`. The consuming configuration can choose its own `nixpkgs` input, as shown below.
+
+Per-system outputs are exposed for `aarch64-darwin`, `aarch64-linux`, and `x86_64-linux`.
 
 ```nix
 {
@@ -247,4 +251,4 @@ Available test coverage:
 - [tests/nixos.nix](/home/basn/git/unimus/tests/nixos.nix)
   Covers the NixOS module with fake server/core services and nginx, including `propertiesFromFiles`.
 - [tests/jars-vm.nix](/home/basn/git/unimus/tests/jars-vm.nix)
-  Boots a VM and verifies the real upstream `2.9.1` JAR packages start and print their version banners.
+  Boots a VM and verifies the real upstream `2.10.0` JAR packages start and print their version banners.

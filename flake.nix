@@ -1,16 +1,21 @@
 {
   description = "NixOS flake for native Unimus and Unimus Core services";
 
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    flake-utils.url = "github:numtide/flake-utils";
-  };
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
-  outputs = {
-    self,
-    nixpkgs,
-    flake-utils,
-  }:
+  outputs =
+    {
+      self,
+      nixpkgs,
+    }:
+    let
+      systems = [
+        "aarch64-darwin"
+        "aarch64-linux"
+        "x86_64-linux"
+      ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    in
     {
       overlays = {
         unimus = final: prev: {
@@ -26,22 +31,18 @@
         unimus = import ./modules/unimus.nix;
         default = self.nixosModules.unimus;
       };
-    }
-    // flake-utils.lib.eachDefaultSystem (system:
-      let
-        pkgs = nixpkgs.legacyPackages.${system};
-      in {
-        formatter = pkgs.alejandra;
 
-        packages = {
-          unimus = pkgs.callPackage ./pkgs/unimus.nix { };
-          unimus-core = pkgs.callPackage ./pkgs/unimus-core.nix { };
-          default = pkgs.callPackage ./pkgs/unimus.nix { };
-        };
+      formatter = forAllSystems (pkgs: pkgs.alejandra);
 
-        checks = {
-          nixos = import ./tests/nixos.nix { inherit pkgs; };
-          jars-vm = import ./tests/jars-vm.nix { inherit pkgs; };
-        };
+      packages = forAllSystems (pkgs: {
+        unimus = pkgs.callPackage ./pkgs/unimus.nix { };
+        unimus-core = pkgs.callPackage ./pkgs/unimus-core.nix { };
+        default = pkgs.callPackage ./pkgs/unimus.nix { };
       });
+
+      checks = forAllSystems (pkgs: {
+        nixos = import ./tests/nixos.nix { inherit pkgs; };
+        jars-vm = import ./tests/jars-vm.nix { inherit pkgs; };
+      });
+    };
 }
